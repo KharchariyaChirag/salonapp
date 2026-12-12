@@ -1,0 +1,38 @@
+{
+  "name": "salonlive",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev:api": "pnpm --filter @salonlive/api dev",
+    "dev:web": "pnpm --filter @salonlive/web dev",
+    "dev": "pnpm --parallel --filter @salonlive/api --filter @salonlive/web dev",
+    "build": "pnpm -r --if-present build",
+    "lint": "eslint .",
+    "format:check": "prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "test:unit": "pnpm --filter @salonlive/shared test && pnpm --filter @salonlive/api test:unit",
+    "test:e2e": "playwright test",
+    "db:generate": "pnpm --filter @salonlive/api db:generate",
+    "db:migrate": "pnpm --filter @salonlive/api db:migrate",
+    "db:seed": "pnpm --filter @salonlive/api db:seed"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22.15.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-vue": "^10.13.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}
