@@ -119,9 +119,9 @@ MYSQL_APP_PASSWORD=<STRONG_APP_PASSWORD>
 MYSQL_ROOT_PASSWORD=<STRONG_ROOT_PASSWORD>
 
 # Privileged user used ONLY by --profile migrate
-MIGRATION_DATABASE_URL=mysql://root:<STRONG_ROOT_PASSWORD>@mysql:3306/salonlive_prod
+MIGRATION_DATABASE_URL=mysql://root:<STRONG_ROOT_PASSWORD>@mysql:3306/salonlive_prod?allowPublicKeyRetrieval=true
 # Least-privilege user used by running API container
-DATABASE_URL=mysql://salonlive_app:<STRONG_APP_PASSWORD>@mysql:3306/salonlive_prod
+DATABASE_URL=mysql://salonlive_app:<STRONG_APP_PASSWORD>@mysql:3306/salonlive_prod?allowPublicKeyRetrieval=true
 
 SESSION_SECRET=<64_CHAR_HEX_FROM_OPENSSL>
 SESSION_COOKIE_NAME=salonlive_sid
