@@ -7,6 +7,8 @@ const navItems = [
   { label: 'Live Traffic', to: '/admin/traffic', icon: 'i-lucide-radio' },
   { label: 'Entries', to: '/admin/entries', icon: 'i-lucide-receipt-text' },
   { label: 'Services', to: '/admin/services', icon: 'i-lucide-sparkles' },
+  { label: 'Products', to: '/admin/products', icon: 'i-lucide-shopping-bag' },
+  { label: 'Pickup Orders', to: '/admin/orders', icon: 'i-lucide-package-check' },
   { label: 'Staff', to: '/admin/employees', icon: 'i-lucide-users' },
   { label: 'Pay Rates', to: '/admin/rates', icon: 'i-lucide-indian-rupee' },
   { label: 'Settings', to: '/admin/settings', icon: 'i-lucide-settings' },
@@ -104,6 +106,20 @@ async function handleLogout() {
             <span class="font-semibold text-[#17251F]">{{ auth.session?.user.displayName }}</span>
           </p>
           <div class="flex items-center gap-2">
+            <NuxtLink
+              to="/admin/orders"
+              class="touch-target inline-flex items-center justify-center rounded-xl border border-[#E4E0D6] px-2.5 text-sm text-[#52605A] md:hidden"
+              aria-label="Pickup orders"
+            >
+              <UIcon name="i-lucide-package-check" class="h-4 w-4" />
+            </NuxtLink>
+            <NuxtLink
+              to="/admin/products"
+              class="touch-target inline-flex items-center justify-center rounded-xl border border-[#E4E0D6] px-2.5 text-sm text-[#52605A] md:hidden"
+              aria-label="Shop products"
+            >
+              <UIcon name="i-lucide-shopping-bag" class="h-4 w-4" />
+            </NuxtLink>
             <NuxtLink
               to="/admin/settings"
               class="touch-target inline-flex items-center justify-center rounded-xl border border-[#E4E0D6] px-2.5 text-sm text-[#52605A] md:hidden"

@@ -26,6 +26,16 @@ export interface PublicTrafficMessages {
   installTitle: string;
   installDescription: string;
   installButton: string;
+  locationAreaHeading: string;
+  productsHeading: string;
+  productsSubheading: string;
+  tabLiveTrack: string;
+  tabProducts: string;
+  noProductsTitle: string;
+  noProductsDescription: string;
+  inStockSuffix: string;
+  outOfStockLabel: string;
+  payAtShopLabel: string;
   crowdLabels: Record<CrowdLevel, { label: string; summary: string }>;
 }
 
@@ -59,6 +69,16 @@ export const EN_PUBLIC_MESSAGES: PublicTrafficMessages = {
   installTitle: 'Save for quick check-ins',
   installDescription: 'Add this salon status page to your home screen for 1-tap access.',
   installButton: 'Add to Home Screen',
+  locationAreaHeading: 'Salon Area & Address',
+  productsHeading: 'Products at This Salon',
+  productsSubheading: 'Available at our counter • Pay cash when you pick up in store',
+  tabLiveTrack: 'Live Track',
+  tabProducts: 'Products',
+  noProductsTitle: 'No products listed yet',
+  noProductsDescription: 'This salon has not added shelf products yet. Check Live Track for walk-in status.',
+  inStockSuffix: 'left',
+  outOfStockLabel: 'Out of stock',
+  payAtShopLabel: 'Pay at Shop',
   crowdLabels: {
     QUIET: {
       label: 'Quiet',

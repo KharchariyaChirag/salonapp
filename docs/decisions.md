@@ -68,3 +68,14 @@ This file tracks key technology, architecture, and product design decisions for 
   - Prioritize 2–3 tap service logging for employees with visible per-service pay on every tile and an Undo/Edit window while the day is open.
   - Surface a 1-tap Open/Closed & Crowd shortcut on the admin home screen plus a printable QR poster export.
   - Use plain, everyday terminology in the UI instead of accounting/engineering jargon, while keeping all strings externalized for future Gujarati/Hindi translation.
+
+---
+
+## ADR-007: Subdomain Shop (`shop.radhameera.com`) + Shared MySQL 8.4 + Local Media Uploads
+- **Date**: 2026-12-14
+- **Status**: Accepted
+- **Context**: Salon owners manage services, staff, and live walk-in traffic on `radhameera.com` and want to sell physical products on `shop.radhameera.com` with Pay-at-Shop pickup reservations, nearby area discovery, and live salon status on a single `3.8 GiB` RAM VPS.
+- **Decision**:
+  1. Add a decoupled `commerce` module inside `apps/api` sharing the existing `salonlive-mysql-1` MySQL 8.4 database (`locations` area columns, `products`, and upcoming `pickup_orders`). `traffic` and `realtime` remain strictly decoupled from `commerce`.
+  2. Store uploaded product photos (`<= 2 MB`, magic-byte verified JPEG/PNG/WebP) on VPS disk (`UPLOAD_DIR/products`) served under `/uploads/products/*` so image hosting adds zero S3/object-storage cost.
+  3. Serve the customer product marketplace on `shop.radhameera.com` (`apps/shop` in Phase S3) while showcasing each salon's products directly on `radhameera.com/b/{slug}` and managing inventory from `radhameera.com/admin/products`.

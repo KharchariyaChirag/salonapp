@@ -22,6 +22,26 @@ describe('Phase 5 Security & Architecture Guards', () => {
     expect(health.headers['x-frame-options']).toBe('DENY');
     expect(health.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
 
+    const corsShop = await app.inject({
+      method: 'OPTIONS',
+      url: '/api/v1/health',
+      headers: {
+        origin: 'http://localhost:3002',
+        'access-control-request-method': 'GET',
+      },
+    });
+    expect(corsShop.headers['access-control-allow-origin']).toBe('http://localhost:3002');
+
+    const corsBlocked = await app.inject({
+      method: 'OPTIONS',
+      url: '/api/v1/health',
+      headers: {
+        origin: 'https://evil.example',
+        'access-control-request-method': 'GET',
+      },
+    });
+    expect(corsBlocked.headers['access-control-allow-origin']).toBeUndefined();
+
     const boom = await app.inject({ method: 'GET', url: '/api/v1/_test-boom' });
     expect(boom.statusCode).toBe(500);
     expect(boom.headers['content-type']).toContain('application/problem+json');
@@ -30,7 +50,7 @@ describe('Phase 5 Security & Architecture Guards', () => {
     await app.close();
   });
 
-  it('enforces strict module decoupling: traffic & realtime never import salon-management or earnings', () => {
+  it('enforces strict module decoupling: traffic & realtime never import salon-management, earnings, or commerce', () => {
     const dirsToCheck = [
       resolve(process.cwd(), 'src/modules/traffic'),
       resolve(process.cwd(), 'src/realtime'),
@@ -40,8 +60,10 @@ describe('Phase 5 Security & Architecture Guards', () => {
       for (const file of readdirSync(dir)) {
         if (!file.endsWith('.ts')) continue;
         const src = readFileSync(resolve(dir, file), 'utf8');
-        expect(src).not.toMatch(/from\s+['"][^'"]*(salon-management|earnings)/);
-        expect(src).not.toMatch(/\b(serviceEntries|employeeServiceRates|employees|services)\b/);
+        expect(src).not.toMatch(/from\s+['"][^'"]*(salon-management|earnings|commerce)/);
+        expect(src).not.toMatch(
+          /\b(serviceEntries|employeeServiceRates|employees|services|products|pickupOrders|pickupOrderItems)\b/,
+        );
       }
     }
   });

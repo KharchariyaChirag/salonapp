@@ -16,7 +16,8 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",
     "provision": "tsx src/cli/provision.ts",
-    "cleanup:traffic": "tsx src/cli/cleanup-traffic-events.ts"
+    "cleanup:traffic": "tsx src/cli/cleanup-traffic-events.ts",
+    "cleanup:expired-orders": "tsx src/cli/release-expired-orders.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

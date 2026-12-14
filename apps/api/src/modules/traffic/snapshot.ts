@@ -189,6 +189,10 @@ export async function loadPublicBrandingBySlug(
       locationId: locations.id,
       slug: locations.slug,
       locationName: locations.name,
+      city: locations.city,
+      areaName: locations.areaName,
+      pincode: locations.pincode,
+      addressLine: locations.addressLine,
       businessName: businesses.name,
     })
     .from(locations)
@@ -225,6 +229,10 @@ export async function loadPublicBrandingBySlug(
     displayName,
     resourceSingular: settings?.resourceSingular ?? 'Stylist',
     resourcePlural: settings?.resourcePlural ?? 'Stylists',
+    city: loc.city ?? null,
+    areaName: loc.areaName ?? null,
+    pincode: loc.pincode ?? null,
+    addressLine: loc.addressLine ?? null,
   };
 }
 

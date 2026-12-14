@@ -47,5 +47,11 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 90_000,
     },
+    {
+      command: 'pnpm --filter @salonlive/shop dev',
+      url: 'http://localhost:3002/',
+      reuseExistingServer: !process.env.CI,
+      timeout: 90_000,
+    },
   ],
 });

@@ -13,6 +13,8 @@ import { registerIdentityModule } from './modules/identity/index.js';
 import { registerSalonManagementModule } from './modules/salon-management/index.js';
 import { registerEarningsModule } from './modules/earnings/index.js';
 import { registerTrafficModule } from './modules/traffic/index.js';
+import { registerCommerceModule } from './modules/commerce/index.js';
+import { registerPublicUploadsRoute } from './modules/commerce/uploads.js';
 import { flushTrafficOutbox } from './modules/traffic/snapshot.js';
 import { registerTrafficWebsocket, TrafficWsHub } from './realtime/traffic-ws.js';
 
@@ -71,8 +73,15 @@ export async function buildApp(options: BuildAppOptions): Promise<{
     secret: env.SESSION_SECRET,
   });
 
+  const allowedOrigins = new Set([env.APP_ORIGIN, env.SHOP_ORIGIN]);
   await app.register(cors, {
-    origin: env.APP_ORIGIN,
+    origin: (origin, cb) => {
+      if (!origin || allowedOrigins.has(origin)) {
+        cb(null, true);
+        return;
+      }
+      cb(null, false);
+    },
     credentials: true,
   });
 
@@ -119,11 +128,13 @@ export async function buildApp(options: BuildAppOptions): Promise<{
         await registerSalonManagementModule(api, { dbClient, env });
         await registerEarningsModule(api, { dbClient, env });
         await registerTrafficModule(api, { dbClient, env, broadcaster: trafficHub });
+        await registerCommerceModule(api, { dbClient, env });
       }
     },
     { prefix: '/api/v1' },
   );
 
+  await registerPublicUploadsRoute(app, env);
   await registerTrafficWebsocket(app, { dbClient, env, hub: trafficHub });
 
   app.addHook('onClose', async () => {

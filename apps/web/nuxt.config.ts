@@ -18,6 +18,7 @@ export default defineNuxtConfig({
     public: {
       apiBase: process.env.NUXT_PUBLIC_API_BASE ?? '/api/v1',
       wsPath: process.env.NUXT_PUBLIC_WS_PATH ?? '/ws/traffic',
+      shopOrigin: process.env.NUXT_PUBLIC_SHOP_ORIGIN ?? 'http://localhost:3002',
     },
   },
 
@@ -31,6 +32,10 @@ export default defineNuxtConfig({
         target: `${process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:3001'}/ws`,
         changeOrigin: true,
         ws: true,
+      },
+      '/uploads': {
+        target: `${process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:3001'}/uploads`,
+        changeOrigin: true,
       },
     },
   },
@@ -54,7 +59,7 @@ export default defineNuxtConfig({
     generateSW: {
       globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
       // Never cache financial API responses or live traffic snapshots
-      navigateFallbackDenylist: [/^\/api\//, /^\/ws\//],
+      navigateFallbackDenylist: [/^\/api\//, /^\/ws\//, /^\/uploads\//],
       runtimeCaching: [],
     },
   },

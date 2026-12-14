@@ -217,7 +217,7 @@ chmod +x /opt/salonlive/deploy/backup/backup-mysql.sh /opt/salonlive/deploy/back
 ```
 Add a daily root cron job (`sudo crontab -e`) at 2:30 AM IST (`21:00 UTC`):
 ```cron
-0 21 * * * MYSQL_CONTAINER=salonlive-mysql-1 MYSQL_DATABASE=salonlive_prod MYSQL_BACKUP_USER=root MYSQL_BACKUP_PASSWORD='<STRONG_ROOT_PASSWORD>' BACKUP_PASSPHRASE_FILE=/etc/salonlive/backup.passphrase /opt/salonlive/deploy/backup/backup-mysql.sh >> /var/log/salonlive-backup.log 2>&1
+0 21 * * * bash -c 'set -a; source /etc/salonlive/prod.env; set +a; MYSQL_CONTAINER=salonlive-mysql-1 MYSQL_DATABASE=salonlive_prod MYSQL_BACKUP_USER=root MYSQL_BACKUP_PASSWORD="$MYSQL_ROOT_PASSWORD" BACKUP_PASSPHRASE_FILE=/etc/salonlive/backup.passphrase /opt/salonlive/deploy/backup/backup-mysql.sh' >> /var/log/salonlive-backup.log 2>&1
 ```
 Run your first restore drill immediately:
 ```bash
@@ -227,6 +227,7 @@ sudo MYSQL_ROOT_PASSWORD='<STRONG_ROOT_PASSWORD>' /opt/salonlive/deploy/backup/r
 ---
 
 ## 9. Future Code Updates (Zero-Mystery Redeploy)
+For the full step-by-step update & rollback checklist after committing to Git, see [redeploy-guide.md](./redeploy-guide.md). Quick summary:
 ```bash
 cd /opt/salonlive
 # 1. Back up database first

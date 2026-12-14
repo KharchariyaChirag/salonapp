@@ -274,9 +274,9 @@ Do not start all phases simultaneously. Each phase ends with working tests, docu
 - [x] Acceptance: no customer login, readable within 3 seconds, no false live status or private data; offline state clearly marked; no clipping at 360px.
 
 ### Phase 5 — Production hardening and pilot (3–5 days)
-- [x] Security review, load tests (`tests/load/ws-load.ts`: 200 concurrent sockets), production containers, Nginx TLS/WebSocket (`wss://`) config, encrypted backup/restore scripts, and operator manual (`docs/deployment.md`).
-- [ ] Execute live VPS staging/production deployment, monthly restore drill on VPS, and pilot one salon (owner verifies rates, daily totals, traffic usability, and staff quick-log speed) before onboarding additional tenants.
-- [ ] Acceptance: live VPS restore drill & `wss://` verified, error monitoring active on VPS, and pilot owner approval before broader rollout.
+- [x] Security review, load tests (`tests/load/ws-load.ts`: 200 concurrent sockets), production containers, Nginx TLS/WebSocket (`wss://`) config, encrypted backup/restore scripts, and operator manual (`docs/deployment.md`, `docs/server-setup-radhameera.md`).
+- [x] Live VPS deployment (`radhameera.com`), TLS certificate, `/api/v1/health`, and encrypted MySQL restore drill (`17` tables verified).
+- [ ] Pilot one salon (owner verifies rates, daily totals, `wss://` live traffic usability, and staff quick-log speed) before onboarding additional tenants.
 
 ## 12. Test matrix and performance targets
 - Unit: fixed/percent paise rounding, quantities, missing/zero rates, midnight India time (`Asia/Kolkata`), disabled services, closed-day rules, crowd/availability and stale state logic.

@@ -8,6 +8,20 @@
       "when": 1797051987570,
       "tag": "0000_hot_hellfire_club",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1797235043927,
+      "tag": "0001_opposite_orphan",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1797235943516,
+      "tag": "0002_puzzling_kabuki",
+      "breakpoints": true
     }
   ]
 }

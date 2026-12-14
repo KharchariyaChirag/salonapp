@@ -100,6 +100,12 @@ export async function registerBusinessesModule(
         name: loc.name,
         slug: loc.slug,
         publicEnabled: loc.publicEnabled,
+        city: loc.city ?? null,
+        areaName: loc.areaName ?? null,
+        pincode: loc.pincode ?? null,
+        addressLine: loc.addressLine ?? null,
+        latitude: loc.latitude !== null ? Number(loc.latitude) : null,
+        longitude: loc.longitude !== null ? Number(loc.longitude) : null,
       },
       ...(onboarding ? { onboarding } : {}),
     };
@@ -113,11 +119,17 @@ export async function registerBusinessesModule(
     assertRole(auth, ['OWNER_ADMIN']);
 
     const body = UpdateBusinessSchema.parse(request.body);
-    if (
-      body.name === undefined &&
-      body.locationName === undefined &&
-      body.publicEnabled === undefined
-    ) {
+    const hasLocationUpdate =
+      body.locationName !== undefined ||
+      body.publicEnabled !== undefined ||
+      body.city !== undefined ||
+      body.areaName !== undefined ||
+      body.pincode !== undefined ||
+      body.addressLine !== undefined ||
+      body.latitude !== undefined ||
+      body.longitude !== undefined;
+
+    if (body.name === undefined && !hasLocationUpdate) {
       throw new AppError(400, 'No Updates Provided', 'Provide at least one field to update.');
     }
 
@@ -147,23 +159,41 @@ export async function registerBusinessesModule(
         });
       }
 
-      if (body.locationName !== undefined || body.publicEnabled !== undefined) {
+      if (hasLocationUpdate) {
         const [prevLoc] = await tx
           .select({
             name: locations.name,
             slug: locations.slug,
             publicEnabled: locations.publicEnabled,
+            city: locations.city,
+            areaName: locations.areaName,
+            pincode: locations.pincode,
+            addressLine: locations.addressLine,
+            latitude: locations.latitude,
+            longitude: locations.longitude,
           })
           .from(locations)
           .where(and(eq(locations.businessId, auth.businessId), eq(locations.id, auth.locationId)))
           .limit(1);
 
+        const locationPatch: Partial<typeof locations.$inferInsert> = {
+          ...(body.locationName !== undefined ? { name: body.locationName } : {}),
+          ...(body.publicEnabled !== undefined ? { publicEnabled: body.publicEnabled } : {}),
+          ...(body.city !== undefined ? { city: body.city } : {}),
+          ...(body.areaName !== undefined ? { areaName: body.areaName } : {}),
+          ...(body.pincode !== undefined ? { pincode: body.pincode } : {}),
+          ...(body.addressLine !== undefined ? { addressLine: body.addressLine } : {}),
+          ...(body.latitude !== undefined
+            ? { latitude: body.latitude !== null ? body.latitude.toFixed(6) : null }
+            : {}),
+          ...(body.longitude !== undefined
+            ? { longitude: body.longitude !== null ? body.longitude.toFixed(6) : null }
+            : {}),
+        };
+
         await tx
           .update(locations)
-          .set({
-            ...(body.locationName !== undefined ? { name: body.locationName } : {}),
-            ...(body.publicEnabled !== undefined ? { publicEnabled: body.publicEnabled } : {}),
-          })
+          .set(locationPatch)
           .where(and(eq(locations.businessId, auth.businessId), eq(locations.id, auth.locationId)));
 
         if (prevLoc && prevLoc.publicEnabled && body.publicEnabled === false) {
@@ -176,10 +206,27 @@ export async function registerBusinessesModule(
           entityType: 'location',
           entityId: auth.locationId,
           action: 'LOCATION_UPDATED',
-          before: prevLoc ? { name: prevLoc.name, publicEnabled: prevLoc.publicEnabled } : null,
+          before: prevLoc
+            ? {
+                name: prevLoc.name,
+                publicEnabled: prevLoc.publicEnabled,
+                city: prevLoc.city,
+                areaName: prevLoc.areaName,
+                pincode: prevLoc.pincode,
+                addressLine: prevLoc.addressLine,
+                latitude: prevLoc.latitude !== null ? Number(prevLoc.latitude) : null,
+                longitude: prevLoc.longitude !== null ? Number(prevLoc.longitude) : null,
+              }
+            : null,
           after: {
             ...(body.locationName !== undefined ? { name: body.locationName } : {}),
             ...(body.publicEnabled !== undefined ? { publicEnabled: body.publicEnabled } : {}),
+            ...(body.city !== undefined ? { city: body.city } : {}),
+            ...(body.areaName !== undefined ? { areaName: body.areaName } : {}),
+            ...(body.pincode !== undefined ? { pincode: body.pincode } : {}),
+            ...(body.addressLine !== undefined ? { addressLine: body.addressLine } : {}),
+            ...(body.latitude !== undefined ? { latitude: body.latitude } : {}),
+            ...(body.longitude !== undefined ? { longitude: body.longitude } : {}),
           },
         });
       }

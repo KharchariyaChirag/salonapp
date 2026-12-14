@@ -48,5 +48,21 @@ export function useApi() {
     });
   }
 
-  return { apiFetch };
+  async function uploadBinaryFile<T>(path: string, file: File): Promise<T> {
+    if (!auth.csrfToken) {
+      await auth.fetchMe(true);
+    }
+
+    return await $fetch<T>(`${config.public.apiBase}${path}`, {
+      method: 'POST',
+      credentials: 'include',
+      body: file,
+      headers: {
+        'Content-Type': file.type || 'application/octet-stream',
+        ...(auth.csrfToken ? { 'X-CSRF-Token': auth.csrfToken } : {}),
+      },
+    });
+  }
+
+  return { apiFetch, uploadBinaryFile };
 }

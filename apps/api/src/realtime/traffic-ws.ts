@@ -109,7 +109,8 @@ export async function registerTrafficWebsocket(
     (socket, request) => {
     if (env.NODE_ENV === 'production') {
       const origin = request.headers.origin;
-      if (!origin || origin !== env.APP_ORIGIN) {
+      const allowedWsOrigins = new Set([env.APP_ORIGIN, env.SHOP_ORIGIN]);
+      if (!origin || !allowedWsOrigins.has(origin)) {
         socket.close(1008, 'Origin not allowed');
         return;
       }

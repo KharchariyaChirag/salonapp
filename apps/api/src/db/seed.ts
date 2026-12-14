@@ -8,6 +8,7 @@ import {
   employeeServiceRates,
   locations,
   memberships,
+  products,
   services,
   trafficResources,
   trafficSettings,
@@ -76,11 +77,24 @@ async function main() {
           businessId: ids.business,
           name: 'Navrangpura Main',
           slug: 'emerald-demo',
+          city: 'Ahmedabad',
+          areaName: 'Navrangpura',
+          pincode: '380009',
+          addressLine: 'Shop 4, Emerald Arcade, Near Commerce Six Road',
+          latitude: '23.037200',
+          longitude: '72.561200',
           publicEnabled: true,
           active: true,
           createdAt: now,
         })
-        .onDuplicateKeyUpdate({ set: { name: 'Navrangpura Main' } });
+        .onDuplicateKeyUpdate({
+          set: {
+            name: 'Navrangpura Main',
+            city: 'Ahmedabad',
+            areaName: 'Navrangpura',
+            pincode: '380009',
+          },
+        });
 
       await tx
         .insert(users)
@@ -288,6 +302,48 @@ async function main() {
           version: 1,
         })
         .onDuplicateKeyUpdate({ set: { isOpen: true } });
+
+      await tx
+        .insert(products)
+        .values([
+          {
+            id: 'aaaa1111-1111-4111-8111-111111111111',
+            businessId: ids.business,
+            locationId: ids.location,
+            name: 'Argan Smooth Hair Serum 100ml',
+            slug: 'argan-smooth-hair-serum-100ml',
+            category: 'Hair Care',
+            brand: 'Botanica Salon',
+            description: 'Lightweight anti-frizz daily serum recommended by our stylists.',
+            imageUrl: null,
+            pricePaise: 49_900,
+            availableQty: 8,
+            reservedQty: 0,
+            active: true,
+            version: 1,
+            createdAt: now,
+            updatedAt: now,
+          },
+          {
+            id: 'aaaa2222-2222-4222-8222-222222222222',
+            businessId: ids.business,
+            locationId: ids.location,
+            name: 'Cedarwood Matte Hair Wax 75g',
+            slug: 'cedarwood-matte-hair-wax-75g',
+            category: 'Styling',
+            brand: 'CraftGroom',
+            description: 'Strong natural hold without shine or stickiness.',
+            imageUrl: null,
+            pricePaise: 34_900,
+            availableQty: 5,
+            reservedQty: 0,
+            active: true,
+            version: 1,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ])
+        .onDuplicateKeyUpdate({ set: { active: true } });
     });
 
     console.log('Development demo tenant seeded (emerald-demo).');

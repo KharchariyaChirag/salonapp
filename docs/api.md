@@ -57,7 +57,7 @@ Rate-limited. Redeems a one-time `INVITE` or `PASSWORD_RESET` token.
 Authenticated (`OWNER_ADMIN` or `EMPLOYEE`). Returns active business, primary location, and setup checklist counts (`servicesCount`, `employeesCount`, `missingRatePairsCount` for admins).
 
 ### `PATCH /api/v1/business`
-`OWNER_ADMIN` + CSRF. Updates `{ name?, locationName?, publicEnabled? }`. Audited in `audit_events`.
+`OWNER_ADMIN` + CSRF. Updates `{ name?, locationName?, publicEnabled?, city?, areaName?, pincode?, addressLine?, latitude?, longitude? }`. Latitude/longitude must either both be provided or both be `null`. Audited in `audit_events`.
 
 ### `GET /api/v1/employees` & `POST /api/v1/employees`
 `OWNER_ADMIN` (+ CSRF on `POST`).
@@ -153,9 +153,83 @@ Updates `{ isOpen?, crowdLevel?, waitingCount?, waitMin?, waitMax?, staleAfterMi
 Anonymous, rate-limited, `Cache-Control: no-store`. Returns `PublicTrafficDto` only (no internal IDs, staff names, or financial data). Returns `404` if location/business is inactive or `publicEnabled` is `false`.
 
 ### `GET /api/v1/public/locations/:slug/branding`
-Anonymous, rate-limited. Returns `{ slug, displayName, resourceSingular, resourcePlural }` (`404` if disabled/inactive).
+Anonymous, rate-limited. Returns `{ slug, displayName, resourceSingular, resourcePlural, city, areaName, pincode, addressLine }` (`404` if disabled/inactive).
 
 ### `WS /ws/traffic`
 Public WebSocket subscription endpoint (4 KB max frame, origin check in production, 1 active location room per socket):
 - Client -> Server: `{ "type": "subscribe", "slug": "..." }` or `{ "type": "ping" }`
 - Server -> Client: `{ "type": "subscribed", "data": PublicTrafficDto }`, `{ "type": "traffic_updated", "data": PublicTrafficDto }`, `{ "type": "location_unavailable", "slug": "..." }`, `{ "type": "pong", "timestampUtc": "..." }`
+
+---
+
+## Phase S1: Shop Area Metadata, Product Catalog & Public Showcase
+
+### `GET /api/v1/products` & `POST /api/v1/products`
+`OWNER_ADMIN` (+ CSRF on `POST`).
+- `GET`: Supports `?page=1&limit=25&search=&category=&active=true|false`. Scoped by session `businessId` + `locationId`.
+- `POST`: `{ name, category?, brand?, description?, imageUrl?, pricePaise, availableQty, active? }`. Generates location-unique `slug`, initializes `reservedQty = 0`, `version = 1`, and writes `audit_events`. Returns `201` with `ProductDto`.
+
+### `PATCH /api/v1/products/:id`
+`OWNER_ADMIN` + `X-CSRF-Token`. Requires `version` (`409` on conflict). Locks the product row (`FOR UPDATE`) and supports updating details, `active`, explicit `availableQty`, or relative `adjustAvailableQty` delta (`availableQty + delta >= 0`). Audited in `audit_events`.
+
+### `POST /api/v1/products/upload-image`
+`OWNER_ADMIN` + `X-CSRF-Token`. Accepts raw binary `image/jpeg`, `image/png`, or `image/webp` body up to 2 MB (`2,097,152` bytes). Inspects buffer magic bytes (`FF D8 FF`, PNG header, or `RIFF...WEBP`), rejects mismatched/unsupported files (`400`/`413`), saves under server-generated UUID filename in `UPLOAD_DIR/products/`, and returns `201` `{ "imageUrl": "/uploads/products/<uuid>.<ext>" }`.
+
+### `GET /uploads/products/:filename`
+Anonymous static media endpoint (proxied by Nuxt `/uploads` in dev and served by Nginx `/uploads/` in production). Rejects non-UUID filenames (`400`), serves valid images with `X-Content-Type-Options: nosniff` and immutable cache headers.
+
+### `GET /api/v1/public/locations/:slug/products`
+Anonymous, rate-limited (`120/min`), `Cache-Control: public, max-age=30`. Returns active products for an active, `publicEnabled` location (`{ location, items, page, limit, total }`), exposing only `PublicProductDto` fields (`id`, `name`, `slug`, `category`, `brand`, `description`, `imageUrl`, `pricePaise`, `availableQty`, `inStock`). Never exposes `reservedQty` or internal IDs.
+
+---
+
+## Phase S2: Pickup Order Reservations & Stock Hold Management
+
+### `POST /api/v1/public/shop/orders`
+Anonymous, rate-limited (`20/min` per IP). Creates a Pay-at-Shop pickup reservation with strict stock locking.
+- **Request**: `{ locationSlug, customerName, customerPhone, pickupSlotLabel?, idempotencyKey (8..128), items: [{ productId, quantity }] }`.
+- **Server Rules**:
+  1. Validates location & business are active and `publicEnabled`.
+  2. Checks idempotency `(locationId, idempotencyKey)`: identical normalized payload returns existing order (`200`); different payload returns `409`.
+  3. Locks requested `products` rows in deterministic `productId` order (`SELECT ... FOR UPDATE`).
+  4. Verifies `active = true` and `available_qty >= quantity` (`409 Out of Stock` if insufficient).
+  5. Atomically moves stock (`available_qty -= qty`, `reserved_qty += qty`), snapshots unit prices in integer paise, inserts `pickup_orders` (`CONFIRMED`, `expiresAt = +24h`, unique `orderCode` `RM-XXXXX`) + `pickup_order_items` + `audit_events`. Returns `201` with `PublicPickupOrderDto`.
+
+### `GET /api/v1/public/shop/orders/lookup`
+Anonymous, rate-limited (`30/min`), `Cache-Control: no-store`.
+- **Query**: `?orderCode=RM-XXXXX&phoneLast4=1234`.
+- Returns `PublicPickupOrderDto` if `orderCode` and the customer's last 4 phone digits match (`404` otherwise).
+
+### `GET /api/v1/orders`
+`OWNER_ADMIN`. Query: `?status=ACTIVE|CONFIRMED|READY|PICKED_UP|CANCELLED|EXPIRED|ALL` (default `ACTIVE`), `?search=`, `?page=1`, `?limit=25`.
+Returns `{ items: AdminPickupOrderDto[], counts: { confirmedCount, readyCount, activeHoldCount, expiredPendingCount }, page, limit, total }`.
+
+### `PATCH /api/v1/orders/:id`
+`OWNER_ADMIN` + `X-CSRF-Token`. Requires optimistic `version` (`409` on conflict).
+- **Request**: `{ version, action: "MARK_READY" | "COMPLETE_PICKUP" | "CANCEL", reason? }`.
+- `MARK_READY` (`CONFIRMED -> READY`): marks items packed at the counter.
+- `COMPLETE_PICKUP` (`CONFIRMED | READY -> PICKED_UP`): cash collected at pickup; clears `reserved_qty`.
+- `CANCEL` (`CONFIRMED | READY -> CANCELLED`, requires `reason`): locks products (`FOR UPDATE`) and atomically restores `available_qty += qty`, `reserved_qty -= qty`. Audited in `audit_events`.
+
+### `POST /api/v1/orders/release-expired`
+`OWNER_ADMIN` + `X-CSRF-Token`. Releases expired (`expiresAt < now`) `CONFIRMED`/`READY` holds for the active location back into `available_qty`, marks them `EXPIRED`, and writes `audit_events`.
+
+---
+
+## Phase S3: Subdomain Marketplace Discovery (`shop.radhameera.com`)
+
+### Multi-Origin CORS & WebSocket Origins
+In production, API CORS and `/ws/traffic` origin validation permit both `APP_ORIGIN` (`https://radhameera.com`) and `SHOP_ORIGIN` (`https://shop.radhameera.com`).
+
+### `GET /api/v1/public/shop/areas`
+Anonymous, rate-limited (`120/min`), `Cache-Control: public, max-age=60`.
+Returns distinct active `cities` and `{ city, areaName, pincode, salonCount }` entries across public, active locations.
+
+### `GET /api/v1/public/shop/salons`
+Anonymous, rate-limited (`120/min`), `Cache-Control: no-store`.
+Supports `?city=&area=&pincode=&search=&openNow=true|false&page=1&limit=24`. Returns active public salons with `activeProductsCount`, non-secret area/GPS fields, and live `isOpen` / `crowdLevel` status.
+
+### `GET /api/v1/public/shop/products`
+Anonymous, rate-limited (`120/min`), `Cache-Control: no-store`.
+Supports `?search=&city=&area=&pincode=&category=&inStockOnly=true|false&openNowOnly=true|false&lat=&lng=&page=1&limit=24`.
+Returns marketplace product cards (`PublicMarketplaceProductDto`) paired with non-secret salon area metadata (`latitude`/`longitude` when pinned) and live Open/Crowd status badges. If `lat` and `lng` are provided, results are sorted by Haversine distance ascending (with unpinned salons after pinned ones).

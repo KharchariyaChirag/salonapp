@@ -3,6 +3,7 @@ import {
   formatInrFromPaise,
   getBusinessLocalDate,
   type AdminDailyReportDto,
+  type AdminOrdersListResponse,
   type AdminTrafficViewDto,
   type BusinessSummaryDto,
 } from '@salonlive/shared';
@@ -22,6 +23,7 @@ const successMessage = ref('');
 const summary = ref<BusinessSummaryDto | null>(null);
 const report = ref<AdminDailyReportDto | null>(null);
 const trafficView = ref<AdminTrafficViewDto | null>(null);
+const activeOrders = ref<AdminOrdersListResponse | null>(null);
 
 const showCloseConfirm = ref(false);
 const closingDay = ref(false);
@@ -30,14 +32,18 @@ async function loadDashboard() {
   loading.value = true;
   errorMessage.value = '';
   try {
-    const [bizRes, repRes] = await Promise.all([
+    const [bizRes, repRes, ordersRes] = await Promise.all([
       apiFetch<BusinessSummaryDto>('/business'),
       apiFetch<AdminDailyReportDto>('/reports/daily', {
         query: { date: selectedDate.value, days: 7 },
       }),
+      apiFetch<AdminOrdersListResponse>('/orders', {
+        query: { status: 'ACTIVE', limit: 5 },
+      }),
     ]);
     summary.value = bizRes;
     report.value = repRes;
+    activeOrders.value = ordersRes;
     trafficView.value = await apiFetch<AdminTrafficViewDto>(
       `/locations/${bizRes.location.id}/traffic`,
     );
@@ -124,6 +130,9 @@ const setupComplete = computed(
           aria-label="Report date"
           @change="loadDashboard"
         />
+        <UButton to="/admin/products" color="neutral" variant="outline" class="min-h-11" icon="i-lucide-shopping-bag">
+          Products
+        </UButton>
         <UButton to="/admin/entries" color="primary" class="min-h-11" icon="i-lucide-receipt-text">
           Entries
         </UButton>
@@ -148,6 +157,53 @@ const setupComplete = computed(
     <AppStateSkeleton v-if="loading && !report" :lines="4" />
 
     <template v-else-if="report && summary">
+      <!-- Reserved Pickup Stock Hold Alert Banner -->
+      <section
+        v-if="activeOrders && activeOrders.counts.activeHoldCount > 0"
+        class="rounded-2xl border-2 border-[#C59B43] bg-[#FEF8EC] p-4"
+        role="status"
+      >
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <div
+              class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#C59B43] text-white"
+            >
+              <UIcon name="i-lucide-package-check" class="h-5 w-5" />
+            </div>
+            <div>
+              <h2 class="text-sm font-bold text-[#17251F]">
+                {{ activeOrders.counts.activeHoldCount }} Pickup Order(s) Held — Do Not Sell to Walk-Ins
+              </h2>
+              <p class="mt-0.5 text-xs text-[#52605A]">
+                {{ activeOrders.counts.confirmedCount }} Confirmed •
+                {{ activeOrders.counts.readyCount }} Ready at counter
+                <template v-if="activeOrders.counts.expiredPendingCount > 0">
+                  • {{ activeOrders.counts.expiredPendingCount }} past 24h expiry
+                </template>
+              </p>
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                <span
+                  v-for="ord in activeOrders.items"
+                  :key="ord.id"
+                  class="rounded-full border border-[#E4D3A9] bg-white px-2.5 py-0.5 text-xs font-semibold text-[#17251F] tabular-nums"
+                >
+                  {{ ord.orderCode }} • {{ ord.customerName }} ({{ formatInrFromPaise(ord.totalPaise) }})
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <UButton
+            to="/admin/orders"
+            color="primary"
+            class="min-h-11"
+            icon="i-lucide-arrow-right"
+          >
+            Manage Pickup Orders
+          </UButton>
+        </div>
+      </section>
+
       <!-- Missing Rates Alert -->
       <AppStatusBanner
         v-if="summary.onboarding && summary.onboarding.missingRatePairsCount > 0"

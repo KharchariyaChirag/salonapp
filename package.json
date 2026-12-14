@@ -11,7 +11,8 @@
   "scripts": {
     "dev:api": "pnpm --filter @salonlive/api dev",
     "dev:web": "pnpm --filter @salonlive/web dev",
-    "dev": "pnpm --parallel --filter @salonlive/api --filter @salonlive/web dev",
+    "dev:shop": "pnpm --filter @salonlive/shop dev",
+    "dev": "pnpm --parallel --filter @salonlive/api --filter @salonlive/web --filter @salonlive/shop dev",
     "build": "pnpm -r --if-present build",
     "lint": "eslint .",
     "format:check": "prettier --check .",

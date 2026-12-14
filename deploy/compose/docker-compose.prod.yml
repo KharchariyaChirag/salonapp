@@ -62,10 +62,14 @@ services:
       API_HOST: 0.0.0.0
       API_PORT: 3001
       APP_ORIGIN: ${APP_ORIGIN:?Set https://radhameera.com in .env}
+      SHOP_ORIGIN: ${SHOP_ORIGIN:-https://shop.radhameera.com}
       DATABASE_URL: ${DATABASE_URL:?Set least-privilege DATABASE_URL in .env}
       SESSION_SECRET: ${SESSION_SECRET:?Set >=32 char SESSION_SECRET in .env}
       SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-salonlive_sid}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-24}
+      UPLOAD_DIR: /var/uploads
+    volumes:
+      - salonlive_uploads:/var/uploads
     depends_on:
       mysql:
         condition: service_healthy
@@ -91,6 +95,33 @@ services:
       NUXT_API_PROXY_TARGET: http://api:3001
       NUXT_PUBLIC_API_BASE: /api/v1
       NUXT_PUBLIC_WS_PATH: /ws/traffic
+      NUXT_PUBLIC_SHOP_ORIGIN: ${SHOP_ORIGIN:-https://shop.radhameera.com}
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - internal
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '5'
+
+  shop-web:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/shop.Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      NUXT_API_PROXY_TARGET: http://api:3001
+      NUXT_PUBLIC_API_BASE: /api/v1
+      NUXT_PUBLIC_WS_PATH: /ws/traffic
+      NUXT_PUBLIC_MAIN_ORIGIN: ${APP_ORIGIN:-https://radhameera.com}
     depends_on:
       api:
         condition: service_healthy
@@ -116,8 +147,11 @@ services:
       - ${NGINX_CONF_FILE:-../nginx/salonlive.conf}:/etc/nginx/conf.d/default.conf:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro
       - /var/www/certbot:/var/www/certbot:ro
+      - salonlive_uploads:/var/uploads:ro
     depends_on:
       web:
+        condition: service_healthy
+      shop-web:
         condition: service_healthy
       api:
         condition: service_healthy
@@ -131,6 +165,7 @@ services:
 
 volumes:
   salonlive_mysql_data:
+  salonlive_uploads:
 
 networks:
   internal:

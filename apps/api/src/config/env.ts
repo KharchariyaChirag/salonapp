@@ -21,10 +21,12 @@ const EnvSchema = z.object({
   API_HOST: z.string().default('0.0.0.0'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   APP_ORIGIN: z.string().default('http://localhost:3000'),
+  SHOP_ORIGIN: z.string().default('http://localhost:3002'),
   DATABASE_URL: z.string().min(1),
   SESSION_SECRET: z.string().min(32),
   SESSION_COOKIE_NAME: z.string().default('salonlive_sid'),
   SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(24),
+  UPLOAD_DIR: z.string().min(1).default(resolve(process.cwd(), 'uploads')),
   DEV_SEED_PASSWORD: z.string().optional(),
 });
 
@@ -40,6 +42,7 @@ export function getEnv(): AppEnv {
     API_HOST: process.env.API_HOST,
     API_PORT: process.env.API_PORT,
     APP_ORIGIN: process.env.APP_ORIGIN,
+    SHOP_ORIGIN: process.env.SHOP_ORIGIN,
     DATABASE_URL:
       process.env.DATABASE_URL ??
       (isProd
@@ -50,6 +53,7 @@ export function getEnv(): AppEnv {
       (isProd ? undefined : 'dev_only_replace_with_at_least_32_random_characters_12345'),
     SESSION_COOKIE_NAME: process.env.SESSION_COOKIE_NAME,
     SESSION_TTL_HOURS: process.env.SESSION_TTL_HOURS,
+    UPLOAD_DIR: process.env.UPLOAD_DIR,
     DEV_SEED_PASSWORD: process.env.DEV_SEED_PASSWORD,
   };
 

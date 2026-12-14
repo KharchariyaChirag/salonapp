@@ -26,7 +26,9 @@ COPY --from=build /app/packages/shared/dist packages/shared/dist
 COPY --from=build /app/apps/api/dist apps/api/dist
 COPY --from=build /app/apps/api/src/db/migrations apps/api/src/db/migrations
 
-RUN addgroup -S app && adduser -S app -G app && chown -R app:app /app
+RUN addgroup -S app && adduser -S app -G app \
+  && mkdir -p /var/uploads/products \
+  && chown -R app:app /app /var/uploads
 USER app
 
 WORKDIR /app/apps/api

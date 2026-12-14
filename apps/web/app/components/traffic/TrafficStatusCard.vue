@@ -59,7 +59,7 @@ const updatedLabel = computed(() => {
         <p class="text-xs font-medium uppercase tracking-wider text-[#52605A]">
           {{ msg.liveStatusHeading }}
         </p>
-        <h1 class="text-xl font-bold text-[#17251F]">{{ traffic.displayName }}</h1>
+        <h2 class="text-xl font-bold text-[#17251F]">{{ traffic.displayName }}</h2>
       </div>
       <span
         class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide"

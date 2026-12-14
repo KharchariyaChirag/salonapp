@@ -4,7 +4,7 @@ A fast, mobile-first, multi-tenant SaaS platform built for salons and service bu
 - **Business Management Portal (Admin & Staff)**: Track daily completed services in 2–3 taps, compute accurate staff earnings from fixed or percentage rates with immutable historical snapshots, manage daily closures, and review clean daily reports.
 - **Live Traffic Portal (Public Link & QR)**: Give walk-in customers an instant, zero-login answer to *"How busy is the salon right now?"* powered by real-time WebSockets—without exposing any private business data or staff names.
 
-> **Status**: **Phases 0–4 + Phase 5 Code/Infra Hardening Complete**. Ready for VPS staging deployment & pilot salon verification (see [docs/deployment.md](./docs/deployment.md)).
+> **Status**: **Phases 0–4 + Phase 5 Hardening & Live VPS Deploy (`https://radhameera.com`) Complete**. See [docs/redeploy-guide.md](./docs/redeploy-guide.md) for pushing updates and [docs/deployment.md](./docs/deployment.md) for pilot verification.
 
 ---
 
@@ -62,6 +62,7 @@ pnpm build
 ## Project Documentation
 
 - [plans.md](./plans.md) — Complete MVP scope, architecture, data model, earnings rules, API outline, deployment plan, and phased roadmap.
+- [shop-plan.md](./shop-plan.md) — Local product marketplace & shop-pickup plan for `shop.radhameera.com`.
 - [AGENTS.md](./AGENTS.md) — Engineering standards, security invariants, module boundaries, and AI agent rules.
 - [docs/decisions.md](./docs/decisions.md) — Architecture Decision Records (ADRs).
 - [docs/data-model.md](./docs/data-model.md) — MySQL 8+ InnoDB schema overview and locking rules.
@@ -69,5 +70,31 @@ pnpm build
 - [docs/ui-design.md](./docs/ui-design.md) — User-friendly UI/UX specification, visual tokens, mobile flows, and copywriting rules.
 - [docs/test-plan.md](./docs/test-plan.md) — Unit, real-MySQL integration, and Playwright E2E test plan.
 - [docs/deployment.md](./docs/deployment.md) — Production deployment architecture, backups, and pilot go-live checklist.
-- [docs/server-setup-radhameera.md](./docs/server-setup-radhameera.md) — Step-by-step VPS (`103.173.99.179`) & domain (`radhameera.com`) publish guide.
+- [docs/server-setup-radhameera.md](./docs/server-setup-radhameera.md) — Step-by-step initial VPS (`103.173.99.179`) & domain (`radhameera.com`) setup guide.
+- [docs/redeploy-guide.md](./docs/redeploy-guide.md) — Quick checklist to deploy future updates after committing to Git.
 - [docs/progress.md](./docs/progress.md) — Phase-by-phase implementation tracker and verification log.
+
+---
+
+## Server File Access (FileZilla / SFTP)
+
+Do **not** install plain FTP (`vsftpd` / port `21`). Use **SFTP** over SSH (port `22`), which is encrypted and already allowed by `ufw`. Never commit passwords or SSH private keys to Git.
+
+### Connect with FileZilla (Full Server Access or App Folder)
+1. Open **FileZilla → File → Site Manager → New Site**:
+   - **Protocol**: `SFTP - SSH File Transfer Protocol`
+   - **Host**: `103.173.99.179`
+   - **Port**: `22`
+   - **Logon Type**: `Key file` *(recommended)* or `Normal`
+   - **User**: `root` *(full server access)* or `deploy` *(app folder `/opt/salonlive`)*
+   - **Password / Key file**: your server credential (stored locally in FileZilla only)
+
+### Quick Server Check (If SFTP Connection Fails)
+```bash
+grep -E "^(PermitRootLogin|PasswordAuthentication|Subsystem)" /etc/ssh/sshd_config
+```
+Ensure `Subsystem sftp /usr/lib/openssh/sftp-server` (or `internal-sftp`) is enabled; after any edit run `sshd -t && systemctl restart ssh`.
+
+### Safety Rules
+- Never modify Docker MySQL data files inside `/var/lib/docker/volumes/` directly while containers are running.
+- Use [docs/redeploy-guide.md](./docs/redeploy-guide.md) (`git pull` + `docker compose ... up -d --build api web`) for code updates rather than overwriting `/opt/salonlive` manually via FileZilla.

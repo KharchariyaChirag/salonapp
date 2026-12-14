@@ -1,5 +1,15 @@
 import { z } from 'zod';
-import { CROWD_LEVELS, ENTRY_STATUSES, RATE_MODES, RESOURCE_STATUSES, USER_ROLES } from './enums.js';
+import {
+  CROWD_LEVELS,
+  ENTRY_STATUSES,
+  PICKUP_FULFILLMENT_TYPES,
+  PICKUP_ORDER_ACTIONS,
+  PICKUP_ORDER_STATUSES,
+  PICKUP_PAYMENT_METHODS,
+  RATE_MODES,
+  RESOURCE_STATUSES,
+  USER_ROLES,
+} from './enums.js';
 
 export const HealthResponseSchema = z.object({
   status: z.enum(['ok', 'degraded']),
@@ -98,6 +108,12 @@ export const BusinessSummaryDtoSchema = z.object({
     name: z.string(),
     slug: z.string(),
     publicEnabled: z.boolean(),
+    city: z.string().nullable(),
+    areaName: z.string().nullable(),
+    pincode: z.string().nullable(),
+    addressLine: z.string().nullable(),
+    latitude: z.number().nullable(),
+    longitude: z.number().nullable(),
   }),
   onboarding: z
     .object({
@@ -111,11 +127,42 @@ export const BusinessSummaryDtoSchema = z.object({
 
 export type BusinessSummaryDto = z.infer<typeof BusinessSummaryDtoSchema>;
 
-export const UpdateBusinessSchema = z.object({
-  name: z.string().trim().min(2).max(160).optional(),
-  locationName: z.string().trim().min(2).max(160).optional(),
-  publicEnabled: z.boolean().optional(),
-});
+export const UpdateBusinessSchema = z
+  .object({
+    name: z.string().trim().min(2).max(160).optional(),
+    locationName: z.string().trim().min(2).max(160).optional(),
+    publicEnabled: z.boolean().optional(),
+    city: z.string().trim().min(2).max(80).nullable().optional(),
+    areaName: z.string().trim().min(2).max(120).nullable().optional(),
+    pincode: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9\s-]{4,12}$/, 'Enter a valid postal / pincode')
+      .nullable()
+      .optional(),
+    addressLine: z.string().trim().min(3).max(240).nullable().optional(),
+    latitude: z.number().min(-90).max(90).nullable().optional(),
+    longitude: z.number().min(-180).max(180).nullable().optional(),
+  })
+  .superRefine((val, ctx) => {
+    const hasLat = val.latitude !== undefined;
+    const hasLng = val.longitude !== undefined;
+    if (hasLat !== hasLng) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Provide both latitude and longitude together (or clear both).',
+        path: ['latitude'],
+      });
+      return;
+    }
+    if (hasLat && hasLng && (val.latitude === null) !== (val.longitude === null)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Latitude and longitude must both be numbers or both be cleared.',
+        path: ['latitude'],
+      });
+    }
+  });
 
 export type UpdateBusinessRequest = z.infer<typeof UpdateBusinessSchema>;
 
@@ -421,6 +468,10 @@ export const PublicBrandingDtoSchema = z.object({
   displayName: z.string(),
   resourceSingular: z.string(),
   resourcePlural: z.string(),
+  city: z.string().nullable(),
+  areaName: z.string().nullable(),
+  pincode: z.string().nullable(),
+  addressLine: z.string().nullable(),
 });
 
 export type PublicBrandingDto = z.infer<typeof PublicBrandingDtoSchema>;
@@ -431,5 +482,346 @@ export type TrafficWsServerMessage =
   | { type: 'location_unavailable'; slug: string }
   | { type: 'pong'; timestampUtc: string }
   | { type: 'error'; message: string };
+
+// --- Phase S1 Schemas (Commerce & Location Areas) ---
+
+export const ProductsQuerySchema = PaginationQuerySchema.extend({
+  category: z.string().trim().max(64).optional(),
+});
+
+export const ProductImageUrlSchema = z
+  .string()
+  .trim()
+  .regex(
+    /^\/uploads\/products\/[a-z0-9-]+\.(jpg|png|webp)$/i,
+    'Invalid uploaded product image URL',
+  );
+
+export const CreateProductSchema = z.object({
+  name: z.string().trim().min(2).max(140),
+  category: z.string().trim().min(1).max(64).default('Hair Care'),
+  brand: z.string().trim().min(1).max(80).nullable().optional(),
+  description: z.string().trim().max(1000).nullable().optional(),
+  imageUrl: ProductImageUrlSchema.nullable().optional(),
+  pricePaise: z.number().int().min(0).max(100_000_000),
+  availableQty: z.number().int().min(0).max(100_000).default(0),
+  active: z.boolean().default(true),
+});
+
+export type CreateProductRequest = z.infer<typeof CreateProductSchema>;
+
+export const UpdateProductSchema = z
+  .object({
+    version: z.number().int().min(1),
+    name: z.string().trim().min(2).max(140).optional(),
+    category: z.string().trim().min(1).max(64).optional(),
+    brand: z.string().trim().min(1).max(80).nullable().optional(),
+    description: z.string().trim().max(1000).nullable().optional(),
+    imageUrl: ProductImageUrlSchema.nullable().optional(),
+    pricePaise: z.number().int().min(0).max(100_000_000).optional(),
+    availableQty: z.number().int().min(0).max(100_000).optional(),
+    adjustAvailableQty: z.number().int().min(-10_000).max(10_000).optional(),
+    active: z.boolean().optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.availableQty !== undefined && val.adjustAvailableQty !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Specify either availableQty or adjustAvailableQty, not both.',
+        path: ['availableQty'],
+      });
+    }
+  });
+
+export type UpdateProductRequest = z.infer<typeof UpdateProductSchema>;
+
+export const ProductDtoSchema = z.object({
+  id: z.string().uuid(),
+  locationId: z.string().uuid(),
+  name: z.string(),
+  slug: z.string(),
+  category: z.string(),
+  brand: z.string().nullable(),
+  description: z.string().nullable(),
+  imageUrl: z.string().nullable(),
+  pricePaise: z.number().int().nonnegative(),
+  availableQty: z.number().int().nonnegative(),
+  reservedQty: z.number().int().nonnegative(),
+  active: z.boolean(),
+  version: z.number().int().positive(),
+  createdAtUtc: z.string(),
+  updatedAtUtc: z.string(),
+});
+
+export type ProductDto = z.infer<typeof ProductDtoSchema>;
+
+export const PublicProductsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  category: z.string().trim().max(64).optional(),
+  search: z.string().trim().max(120).optional(),
+});
+
+export const PublicProductDtoSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  slug: z.string(),
+  category: z.string(),
+  brand: z.string().nullable(),
+  description: z.string().nullable(),
+  imageUrl: z.string().nullable(),
+  pricePaise: z.number().int().nonnegative(),
+  availableQty: z.number().int().nonnegative(),
+  inStock: z.boolean(),
+});
+
+export type PublicProductDto = z.infer<typeof PublicProductDtoSchema>;
+
+export const PublicLocationProductsResponseSchema = z.object({
+  location: z.object({
+    slug: z.string(),
+    displayName: z.string(),
+    city: z.string().nullable(),
+    areaName: z.string().nullable(),
+    pincode: z.string().nullable(),
+    addressLine: z.string().nullable(),
+  }),
+  items: z.array(PublicProductDtoSchema),
+  page: z.number().int().positive(),
+  limit: z.number().int().positive(),
+  total: z.number().int().nonnegative(),
+});
+
+export type PublicLocationProductsResponse = z.infer<typeof PublicLocationProductsResponseSchema>;
+
+// --- Phase S2 Schemas (Pickup Orders & Stock Holds) ---
+
+export const CreatePickupOrderItemInputSchema = z.object({
+  productId: z.string().uuid(),
+  quantity: z.number().int().min(1).max(20),
+});
+
+export const CreatePickupOrderSchema = z.object({
+  locationSlug: z.string().trim().toLowerCase().min(1).max(120),
+  customerName: z.string().trim().min(2, 'Please enter your name').max(120),
+  customerPhone: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9\s-]{8,18}$/, 'Please enter a valid 10-digit mobile number')
+    .refine((val) => val.replace(/\D/g, '').length >= 8, 'Please enter a valid mobile number'),
+  pickupSlotLabel: z.string().trim().min(2).max(64).default('Today'),
+  idempotencyKey: z.string().trim().min(8).max(128),
+  items: z.array(CreatePickupOrderItemInputSchema).min(1).max(25),
+});
+
+export type CreatePickupOrderRequest = z.infer<typeof CreatePickupOrderSchema>;
+
+export const PickupOrderLookupQuerySchema = z.object({
+  orderCode: z.string().trim().toUpperCase().min(4).max(16),
+  phoneLast4: z
+    .string()
+    .trim()
+    .regex(/^\d{4}$/, 'Enter the last 4 digits of your phone number'),
+});
+
+export const PickupOrderItemDtoSchema = z.object({
+  id: z.string().uuid(),
+  productId: z.string().uuid(),
+  productNameSnapshot: z.string(),
+  unitPriceSnapshotPaise: z.number().int().nonnegative(),
+  quantity: z.number().int().positive(),
+  lineTotalPaise: z.number().int().nonnegative(),
+});
+
+export type PickupOrderItemDto = z.infer<typeof PickupOrderItemDtoSchema>;
+
+export const PublicPickupOrderDtoSchema = z.object({
+  id: z.string().uuid(),
+  orderCode: z.string(),
+  status: z.enum(PICKUP_ORDER_STATUSES),
+  paymentMethod: z.enum(PICKUP_PAYMENT_METHODS),
+  fulfillmentType: z.enum(PICKUP_FULFILLMENT_TYPES),
+  customerName: z.string(),
+  phoneLast4: z.string(),
+  pickupSlotLabel: z.string(),
+  totalPaise: z.number().int().nonnegative(),
+  expiresAtUtc: z.string(),
+  createdAtUtc: z.string(),
+  updatedAtUtc: z.string(),
+  cancelReason: z.string().nullable(),
+  location: z.object({
+    slug: z.string(),
+    displayName: z.string(),
+    city: z.string().nullable(),
+    areaName: z.string().nullable(),
+    pincode: z.string().nullable(),
+    addressLine: z.string().nullable(),
+  }),
+  items: z.array(PickupOrderItemDtoSchema),
+});
+
+export type PublicPickupOrderDto = z.infer<typeof PublicPickupOrderDtoSchema>;
+
+export const AdminOrdersQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  status: z
+    .enum(['ACTIVE', 'CONFIRMED', 'READY', 'PICKED_UP', 'CANCELLED', 'EXPIRED', 'ALL'])
+    .default('ACTIVE'),
+  search: z.string().trim().max(120).optional(),
+});
+
+export const PatchPickupOrderSchema = z
+  .object({
+    version: z.number().int().min(1),
+    action: z.enum(PICKUP_ORDER_ACTIONS),
+    reason: z.string().trim().min(3).max(240).optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.action === 'CANCEL' && (!val.reason || val.reason.trim().length < 3)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Please provide a short reason for cancelling this pickup order.',
+        path: ['reason'],
+      });
+    }
+  });
+
+export type PatchPickupOrderRequest = z.infer<typeof PatchPickupOrderSchema>;
+
+export const AdminPickupOrderDtoSchema = z.object({
+  id: z.string().uuid(),
+  locationId: z.string().uuid(),
+  orderCode: z.string(),
+  status: z.enum(PICKUP_ORDER_STATUSES),
+  paymentMethod: z.enum(PICKUP_PAYMENT_METHODS),
+  fulfillmentType: z.enum(PICKUP_FULFILLMENT_TYPES),
+  customerName: z.string(),
+  customerPhone: z.string(),
+  pickupSlotLabel: z.string(),
+  totalPaise: z.number().int().nonnegative(),
+  expiresAtUtc: z.string(),
+  isExpiredPending: z.boolean(),
+  cancelReason: z.string().nullable(),
+  version: z.number().int().positive(),
+  createdAtUtc: z.string(),
+  updatedAtUtc: z.string(),
+  items: z.array(PickupOrderItemDtoSchema),
+});
+
+export type AdminPickupOrderDto = z.infer<typeof AdminPickupOrderDtoSchema>;
+
+export const AdminOrdersSummaryCountsSchema = z.object({
+  confirmedCount: z.number().int().nonnegative(),
+  readyCount: z.number().int().nonnegative(),
+  activeHoldCount: z.number().int().nonnegative(),
+  expiredPendingCount: z.number().int().nonnegative(),
+});
+
+export type AdminOrdersSummaryCounts = z.infer<typeof AdminOrdersSummaryCountsSchema>;
+
+export const AdminOrdersListResponseSchema = z.object({
+  items: z.array(AdminPickupOrderDtoSchema),
+  counts: AdminOrdersSummaryCountsSchema,
+  page: z.number().int().positive(),
+  limit: z.number().int().positive(),
+  total: z.number().int().nonnegative(),
+});
+
+export type AdminOrdersListResponse = z.infer<typeof AdminOrdersListResponseSchema>;
+
+// --- Phase S3 Schemas (Marketplace Discovery on shop.radhameera.com) ---
+
+export const PublicShopSalonSummarySchema = z.object({
+  slug: z.string(),
+  displayName: z.string(),
+  city: z.string().nullable(),
+  areaName: z.string().nullable(),
+  pincode: z.string().nullable(),
+  addressLine: z.string().nullable(),
+  latitude: z.number().nullable(),
+  longitude: z.number().nullable(),
+  isOpen: z.boolean(),
+  crowdLevel: z.enum(CROWD_LEVELS),
+  estimatedWaitMin: z.number().int().nonnegative().nullable(),
+  estimatedWaitMax: z.number().int().nonnegative().nullable(),
+  trafficUpdatedAtUtc: z.string().nullable(),
+  staleAfterMinutes: z.number().int().positive(),
+  activeProductsCount: z.number().int().nonnegative().optional(),
+});
+
+export type PublicShopSalonSummary = z.infer<typeof PublicShopSalonSummarySchema>;
+
+export const PublicShopAreasResponseSchema = z.object({
+  cities: z.array(z.string()),
+  areas: z.array(
+    z.object({
+      city: z.string().nullable(),
+      areaName: z.string(),
+      pincode: z.string().nullable(),
+      salonCount: z.number().int().nonnegative(),
+    }),
+  ),
+});
+
+export type PublicShopAreasResponse = z.infer<typeof PublicShopAreasResponseSchema>;
+
+export const PublicMarketplaceQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(48).default(24),
+  search: z.string().trim().max(120).optional(),
+  city: z.string().trim().max(80).optional(),
+  area: z.string().trim().max(120).optional(),
+  pincode: z.string().trim().max(12).optional(),
+  category: z.string().trim().max(64).optional(),
+  inStockOnly: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+  openNowOnly: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+  lat: z.coerce.number().min(-90).max(90).optional(),
+  lng: z.coerce.number().min(-180).max(180).optional(),
+});
+
+export const PublicMarketplaceProductDtoSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  slug: z.string(),
+  category: z.string(),
+  brand: z.string().nullable(),
+  description: z.string().nullable(),
+  imageUrl: z.string().nullable(),
+  pricePaise: z.number().int().nonnegative(),
+  availableQty: z.number().int().nonnegative(),
+  inStock: z.boolean(),
+  distanceKm: z.number().nonnegative().nullable(),
+  salon: PublicShopSalonSummarySchema,
+});
+
+export type PublicMarketplaceProductDto = z.infer<typeof PublicMarketplaceProductDtoSchema>;
+
+export const PublicMarketplaceProductsResponseSchema = z.object({
+  items: z.array(PublicMarketplaceProductDtoSchema),
+  categories: z.array(z.string()),
+  page: z.number().int().positive(),
+  limit: z.number().int().positive(),
+  total: z.number().int().nonnegative(),
+});
+
+export type PublicMarketplaceProductsResponse = z.infer<
+  typeof PublicMarketplaceProductsResponseSchema
+>;
+
+export const PublicMarketplaceSalonsResponseSchema = z.object({
+  items: z.array(PublicShopSalonSummarySchema),
+  total: z.number().int().nonnegative(),
+});
+
+export type PublicMarketplaceSalonsResponse = z.infer<
+  typeof PublicMarketplaceSalonsResponseSchema
+>;
 
 
